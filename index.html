@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoiceCare India – Voice-first PHC booking & triage</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,"Noto Sans",sans-serif;min-height:100vh;color:#fff;padding:16px;
+background:radial-gradient(circle at 15% 10%,#7c3aed 0,transparent 45%),radial-gradient(circle at 85% 20%,#06b6d4 0,transparent 40%),radial-gradient(circle at 50% 100%,#10b981 0,transparent 50%),#0f172a;background-attachment:fixed}
+.wrap{max-width:960px;margin:auto;display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:800px){.wrap{grid-template-columns:1.2fr 1fr}.full{grid-column:1/-1}}
+.g{background:rgba(255,255,255,.12);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.28);border-radius:22px;padding:18px;box-shadow:0 8px 32px rgba(0,0,0,.3)}
+h1{font-size:1.5rem}h2{font-size:1rem;margin-bottom:10px;opacity:.9}
+.sub{opacity:.8;font-size:.9rem;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:99px;padding:8px 14px;cursor:pointer;font-size:.9rem}
+.chip.on{background:#fff;color:#4c1d95;font-weight:600}
+.mic{display:block;margin:14px auto;width:104px;height:104px;border-radius:50%;border:none;font-size:2.4rem;cursor:pointer;color:#fff;background:linear-gradient(135deg,#8b5cf6,#06b6d4);box-shadow:0 0 0 0 rgba(139,92,246,.7)}
+.mic.live{animation:p 1.2s infinite;background:linear-gradient(135deg,#ef4444,#f59e0b)}
+@keyframes p{70%{box-shadow:0 0 0 28px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.wave{display:flex;gap:4px;justify-content:center;align-items:center;height:36px}
+.wave i{width:5px;height:6px;border-radius:3px;background:#fff;opacity:.7}
+.wave.on i{animation:w .8s infinite ease-in-out}
+@keyframes w{50%{height:34px}}
+.wave i:nth-child(2n){animation-delay:.15s}.wave i:nth-child(3n){animation-delay:.3s}
+.chat{max-height:240px;overflow:auto;display:grid;gap:8px;margin-top:8px}
+.b{padding:10px 14px;border-radius:16px;font-size:1.05rem;font-weight:600;max-width:92%}
+.u{background:rgba(255,255,255,.22);justify-self:end}.a{background:rgba(16,185,129,.35)}
+.row{display:flex;gap:8px}
+input{flex:1;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:1rem}
+input::placeholder{color:#e2e8f0}
+.btn{padding:12px 16px;border-radius:14px;border:none;background:#fff;color:#4c1d95;font-weight:700;cursor:pointer}
+.ticket{border:2px dashed rgba(255,255,255,.6);border-radius:18px;padding:14px;text-align:center}
+.tok{font-size:3rem;font-weight:800;line-height:1}
+.alert{background:rgba(239,68,68,.55);border:1px solid #fecaca;border-radius:14px;padding:12px;font-weight:700;margin-bottom:10px;display:none}
+.tag{display:inline-block;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;margin-top:6px}
+.t-low{background:#16a34a}.t-mid{background:#f59e0b}.t-high{background:#dc2626}
+table{width:100%;font-size:.85rem;border-collapse:collapse}td,th{padding:6px;text-align:left;border-bottom:1px solid rgba(255,255,255,.2)}
+.sms{font-family:monospace;font-size:.8rem;background:rgba(0,0,0,.35);border-radius:10px;padding:8px;margin-top:10px;text-align:left}
+small{opacity:.75}
+</style></head><body>
+<div class="wrap">
+<div class="g full"><h1>🩺 VoiceCare India</h1>
+<p class="sub">Speak in Hindi, Telugu, Tamil, Kannada or English (code-mixed is fine). Book a PHC token, check medicine stock, get triage. No typing, no app maze.</p></div>
+
+<div class="g">
+<div class="alert" id="alert">🚨 Possible emergency. Call <u>108</u> now or go to the nearest hospital. Do not wait for a token.</div>
+<h2>1 · Choose language</h2><div class="chips" id="langs"></div>
+<h2>2 · Tap &amp; speak</h2>
+<button class="mic" id="mic" aria-label="Speak">🎤</button>
+<div class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<p class="sub" id="status" style="text-align:center">Ready</p>
+<div class="chat" id="chat"></div>
+<h2 style="margin-top:12px">Or type / try a sample</h2>
+<div class="row"><input id="txt" placeholder="Mujhe do din se bukhar hai, kal subah token milega?"><button class="btn" id="send">Send</button></div>
+<div class="chips" id="samples"></div>
+<small id="support"></small>
+</div>
+
+<div style="display:grid;gap:14px;align-content:start">
+<div class="g"><h2>🎫 Your digital token</h2><div id="ticket" class="ticket"><small>No booking yet. Say what you need.</small></div></div>
+<div class="g"><h2>🏥 Live PHC status (demo data)</h2><div id="phc"></div></div>
+</div>
+
+<div class="g full"><h2>🕘 My bookings</h2><div id="hist"><small>Nothing yet</small></div>
+<p class="sub" style="margin-top:10px">⚠ Prototype with simulated PHC data. Not medical advice; triage is rule-based and always errs towards “see a doctor”.</p></div>
+</div>
+
+<script>
+const L={
+en:{c:"en-IN",n:"English",ask:"Which time do you prefer, morning or afternoon?",ok:(t,d,p,s)=>`Your appointment is confirmed for ${s} at ${p}. Token number ${t}, ${d}.`,em:"This may be an emergency. Please call 108 now.",stk:(m,q,p)=>`${m} is ${q?"available ("+q+" strips)":"out of stock"} at ${p}.`,full:"Sorry, that slot is full. Please try the other time.",cf:(x)=>`Did you say ${x}? Please say yes or no.`,no:"Okay, please tell me again.",hi:"Hello! How can I help you today?",tok:(s,n,p)=>`${n} tokens left for ${s} at ${p}.`},
+hi:{c:"hi-IN",n:"हिन्दी",ask:"आप सुबह आना चाहेंगे या दोपहर?",ok:(t,d,p,s)=>`आपका अपॉइंटमेंट ${s} ${p} में पक्का हो गया है। टोकन नंबर ${t}, ${d}।`,em:"यह आपातकाल हो सकता है। कृपया अभी 108 पर कॉल करें।",stk:(m,q,p)=>`${p} में ${m} ${q?"उपलब्ध है ("+q+" पत्ते)":"खत्म है"}।`,full:"माफ़ कीजिए, यह स्लॉट भरा है। दूसरा समय बताइए।",cf:(x)=>`क्या आपने ${x} कहा? हाँ या ना बोलिए।`,no:"ठीक है, कृपया फिर से बताइए।",hi:"नमस्ते! मैं आपकी कैसे मदद करूँ?",tok:(s,n,p)=>`${p} में ${s} के लिए ${n} टोकन बचे हैं।`},
+te:{c:"te-IN",n:"తెలుగు",ask:"ఉదయం రావాలా, మధ్యాహ్నం రావాలా?",ok:(t,d,p,s)=>`మీ అపాయింట్‌మెంట్ ${s} ${p} లో ఖరారైంది. టోకెన్ నంబర్ ${t}, ${d}.`,em:"ఇది అత్యవసరం కావచ్చు. వెంటనే 108 కి కాల్ చేయండి.",stk:(m,q,p)=>`${p} లో ${m} ${q?"ఉంది ("+q+" స్ట్రిప్స్)":"లేదు"}.`,full:"క్షమించండి, ఆ సమయం నిండింది. మరో సమయం చెప్పండి.",cf:(x)=>`మీరు ${x} అన్నారా? అవును లేదా కాదు అనండి.`,no:"సరే, మళ్లీ చెప్పండి.",hi:"నమస్కారం! నేను ఎలా సహాయం చేయగలను?",tok:(s,n,p)=>`${p} లో ${s} కి ${n} టోకెన్లు మిగిలాయి.`},
+ta:{c:"ta-IN",n:"தமிழ்",ask:"காலையா மதியமா, எப்போது வர விரும்புகிறீர்கள்?",ok:(t,d,p,s)=>`உங்கள் சந்திப்பு ${s} ${p} இல் உறுதியானது. டோக்கன் எண் ${t}, ${d}.`,em:"இது அவசரநிலையாக இருக்கலாம். உடனே 108 ஐ அழைக்கவும்.",stk:(m,q,p)=>`${p} இல் ${m} ${q?"உள்ளது ("+q+")":"இல்லை"}.`,full:"மன்னிக்கவும், அந்த நேரம் நிரம்பிவிட்டது.",cf:(x)=>`நீங்கள் ${x} என்றீர்களா? ஆம் அல்லது இல்லை சொல்லுங்கள்.`,no:"சரி, மீண்டும் சொல்லுங்கள்.",hi:"வணக்கம்! எப்படி உதவலாம்?",tok:(s,n,p)=>`${p} இல் ${s} க்கு ${n} டோக்கன்கள் உள்ளன.`},
+kn:{c:"kn-IN",n:"ಕನ್ನಡ",ask:"ಬೆಳಿಗ್ಗೆ ಬರುತ್ತೀರಾ ಅಥವಾ ಮಧ್ಯಾಹ್ನವೇ?",ok:(t,d,p,s)=>`ನಿಮ್ಮ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ${s} ${p} ನಲ್ಲಿ ಖಚಿತವಾಗಿದೆ. ಟೋಕನ್ ಸಂಖ್ಯೆ ${t}, ${d}.`,em:"ಇದು ತುರ್ತು ಸ್ಥಿತಿ ಆಗಿರಬಹುದು. ತಕ್ಷಣ 108 ಗೆ ಕರೆ ಮಾಡಿ.",stk:(m,q,p)=>`${p} ನಲ್ಲಿ ${m} ${q?"ಲಭ್ಯವಿದೆ ("+q+")":"ಇಲ್ಲ"}.`,full:"ಕ್ಷಮಿಸಿ, ಆ ಸಮಯ ತುಂಬಿದೆ.",cf:(x)=>`ನೀವು ${x} ಎಂದಿರಾ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಹೇಳಿ.`,no:"ಸರಿ, ಮತ್ತೆ ಹೇಳಿ.",hi:"ನಮಸ್ಕಾರ! ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?",tok:(s,n,p)=>`${p} ನಲ್ಲಿ ${s} ಗೆ ${n} ಟೋಕನ್ ಉಳಿದಿವೆ.`}
+};
+const SL={en:{morning:"morning 9-12",afternoon:"afternoon 2-4"},hi:{morning:"सुबह 9-12",afternoon:"दोपहर 2-4"},te:{morning:"ఉదయం 9-12",afternoon:"మధ్యాహ్నం 2-4"},ta:{morning:"காலை 9-12",afternoon:"மதியம் 2-4"},kn:{morning:"ಬೆಳಿಗ್ಗೆ 9-12",afternoon:"ಮಧ್ಯಾಹ್ನ 2-4"}};
+const KW={
+ emerg:/chest pain|breath|unconscious|bleeding|seizure|snake|सीने|साँस|सांस|बेहोश|ఛాతి|శ్వాస|స్పృహ|மார்பு|மூச்சு|மயக்க|ಎದೆ|ಉಸಿರು|ಪ್ರಜ್ಞೆ/i,
+ med:/medicine|dawa|dawai|tablet|mandulu|दवा|दवाई|మందు|மருந்து|ಔಷಧ|ಮಾತ್ರೆ/i,
+ tok:/token availab|token milega|token.*left|టోకెన్|டோக்கன்|ಟೋಕನ್|टोकन/i,
+ book:/appointment|doctor|dikha|fever|bukhar|bukhaar|cough|khansi|pain|dard|jwaram|book|बुखार|खांसी|दर्द|डॉक्टर|జ్వరం|దగ్గు|నొప్పి|డాక్టర్|காய்ச்சல்|இருமல்|வலி|மருத்துவர்|ಜ್ವರ|ಕೆಮ್ಮು|ನೋವು|ವೈದ್ಯ/i,
+ morn:/morning|subah|subha|सुबह|ఉదయం|காலை|ಬೆಳಿಗ್ಗೆ/i,
+ aft:/afternoon|dopahar|दोपहर|మధ్యాహ్నం|மதியம்|ಮಧ್ಯಾಹ್ನ/i,
+ yes:/\byes\b|haan|han\b|ha\b|हाँ|हां|అవును|ஆம்|ಹೌದು/i,
+ no:/\bno\b|nahi|nahin|नहीं|కాదు|இல்லை|ಇಲ್ಲ/i
+};
+const SYM=[["fever",/fever|bukhar|bukhaar|jwaram|बुखार|జ్వరం|காய்ச்சல்|ಜ್ವರ/i,2],["cough/cold",/cough|khansi|खांसी|దగ్గు|இருமல்|ಕೆಮ್ಮು/i,1],["pain",/pain|dard|दर्द|నొప్పి|வலி|ನೋವು/i,2]];
+const MEDS=["paracetamol","ors","cetirizine","iron-folic"];
+const PHC=[{id:"Gachibowli PHC",doc:"Dr. Lakshmi Rao",slots:{morning:9,afternoon:6},next:{morning:15,afternoon:31},stock:{paracetamol:120,ors:60,cetirizine:0,"iron-folic":200}},
+ {id:"Madhapur UPHC",doc:"Dr. Imran Khan",slots:{morning:0,afternoon:4},next:{morning:40,afternoon:12},stock:{paracetamol:30,ors:0,cetirizine:45,"iron-folic":80}},
+ {id:"Kondapur PHC",doc:"Dr. S. Priya",slots:{morning:12,afternoon:10},next:{morning:3,afternoon:20},stock:{paracetamol:0,ors:25,cetirizine:10,"iron-folic":0}}];
+let lang="en",st={step:"idle"},rec=null,live=false;
+const $=i=>document.getElementById(i);
+let hist=[];try{hist=JSON.parse(localStorage.getItem("vc_hist")||"[]")}catch(e){}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+
+function detectLang(t){return /[\u0900-\u097F]/.test(t)?"hi":/[\u0C00-\u0C7F]/.test(t)?"te":/[\u0B80-\u0BFF]/.test(t)?"ta":/[\u0C80-\u0CFF]/.test(t)?"kn":null}
+function say(m,cls="a"){const d=document.createElement("div");d.className="b "+cls;d.textContent=m;$("chat").append(d);$("chat").scrollTop=1e9}
+function speak(m){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(m);u.lang=L[lang].c;u.rate=.9;speechSynthesis.speak(u)}
+function reply(m){say(m);speak(m)}
+function nearest(slot){return PHC.filter(p=>p.slots[slot]>0).sort((a,b)=>a.next[slot]-b.next[slot])[0]||null}
+function triage(t){let s=0,f=[];SYM.forEach(([n,r,w])=>{if(r.test(t)){s+=w;f.push(n)}});if(/two days|do din|2 days|दो दिन|రెండు రోజులు/i.test(t))s+=1;const lv=KW.emerg.test(t)?"high":s>=3?"mid":"low";return{lv,f}}
+
+function handle(raw,conf=1){
+ const t=raw.trim();if(!t)return;say(t,"u");
+ const dl=detectLang(t);if(dl&&dl!==lang)setLang(dl);
+ if(KW.emerg.test(t)){$("alert").style.display="block";reply(L[lang].em);return}
+ if(st.step==="confirm"){if(KW.yes.test(t)){const x=st.pending;st={step:"idle"};return handle(x,1)}if(KW.no.test(t)){st={step:"idle"};return reply(L[lang].no)}}
+ if(conf<.7){st={step:"confirm",pending:t};return reply(L[lang].cf(t))}
+ const slot=KW.morn.test(t)?"morning":KW.aft.test(t)?"afternoon":st.slot||null;
+ if(KW.med.test(t)){const m=MEDS.find(x=>t.toLowerCase().includes(x))||"paracetamol";const p=PHC[0];return reply(L[lang].stk(m,p.stock[m],p.id))}
+ if(KW.tok.test(t)&&!/appointment|book/i.test(t)){const s=slot||"morning";const p=nearest(s);return reply(p?L[lang].tok(SL[lang][s],p.slots[s],p.id):L[lang].full)}
+ if(KW.book.test(t)||st.step==="slot"){
+  const tr=triage(st.raw?st.raw+" "+t:t);
+  if(!slot){st={step:"slot",raw:t};return reply(L[lang].ask)}
+  const p=nearest(slot);if(!p){st={step:"slot",raw:t};return reply(L[lang].full)}
+  p.slots[slot]--;const tok=p.next[slot]++;
+  const b={tok,doc:p.doc,phc:p.id,slot:SL[lang][slot],lv:tr.lv,f:tr.f.join(", ")||"general",at:new Date().toLocaleString()};
+  hist.unshift(b);try{localStorage.setItem("vc_hist",JSON.stringify(hist.slice(0,10)))}catch(e){}
+  st={step:"idle"};showTicket(b);renderPHC();renderHist();return reply(L[lang].ok(tok,p.doc,p.id,b.slot))}
+ reply(L[lang].hi)
+}
+function showTicket(b){const c={low:"t-low",mid:"t-mid",high:"t-high"}[b.lv];
+ $("ticket").innerHTML=`<small>TOKEN</small><div class="tok">${b.tok}</div><b>${b.doc}</b><br>${b.phc}<br>🕘 ${b.slot}<br><span class="tag ${c}">Triage: ${b.lv==="low"?"routine":b.lv==="mid"?"priority visit":"urgent"} · ${b.f}</span><div class="sms">📩 SMS: VoiceCare: Token ${b.tok}, ${b.doc}, ${b.phc}, ${b.slot}. Bring Aadhaar/ration card.</div>`}
+function renderPHC(){$("phc").innerHTML="<table><tr><th>PHC</th><th>Slots M/A</th><th>Medicine</th></tr>"+PHC.map(p=>`<tr><td>${p.id}</td><td>${p.slots.morning}/${p.slots.afternoon}</td><td>${MEDS.filter(m=>p.stock[m]>0).length}/${MEDS.length} in stock</td></tr>`).join("")+"</table>"}
+function renderHist(){if(hist.length)$("hist").innerHTML="<table><tr><th>Token</th><th>PHC</th><th>When</th><th>Triage</th></tr>"+hist.map(h=>`<tr><td>#${h.tok}</td><td>${h.phc}</td><td>${h.slot}</td><td>${h.lv}</td></tr>`).join("")+"</table>"}
+function setLang(l){lang=l;[...$("langs").children].forEach(c=>c.classList.toggle("on",c.dataset.l===l));if(rec)rec.lang=L[l].c}
+function listen(){
+ if(!SR){$("status").textContent="Voice input not supported in this browser. Use Chrome, or type below.";return}
+ if(live){rec.stop();return}
+ rec=new SR();rec.lang=L[lang].c;rec.interimResults=false;rec.maxAlternatives=1;
+ rec.onstart=()=>{live=true;$("mic").classList.add("live");$("wave").classList.add("on");$("status").textContent="Listening…"};
+ rec.onend=()=>{live=false;$("mic").classList.remove("live");$("wave").classList.remove("on");$("status").textContent="Ready"};
+ rec.onerror=e=>{$("status").textContent="Mic error: "+e.error+". You can type instead."};
+ rec.onresult=e=>{const r=e.results[0][0];handle(r.transcript,r.confidence)};
+ speechSynthesis&&speechSynthesis.cancel();rec.start()}
+Object.entries(L).forEach(([k,v])=>{const b=document.createElement("button");b.className="chip"+(k===lang?" on":"");b.textContent=v.n;b.dataset.l=k;b.onclick=()=>setLang(k);$("langs").append(b)});
+["Mujhe do din se bukhar hai, kal subah token milega kya?","Doctor appointment chahiye urgent for fever, afternoon","paracetamol medicine available?","నాకు జ్వరం ఉంది, ఉదయం టోకెన్ కావాలి","मुझे सीने में दर्द है"].forEach(s=>{const b=document.createElement("button");b.className="chip";b.textContent=s;b.onclick=()=>handle(s);$("samples").append(b)});
+$("mic").onclick=listen;$("send").onclick=()=>{handle($("txt").value);$("txt").value=""};
+$("txt").onkeydown=e=>{if(e.key==="Enter")$("send").click()};
+$("support").textContent=SR?"🎙 Speech recognition available (Chrome/Edge/Android recommended).":"🎙 Speech recognition unavailable here. Typing fallback works.";
+renderPHC();renderHist();
+</script></body></html>
